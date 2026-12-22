@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101215">
+  <meta name="description" content="Explore historic and modern firearms in a three-dimensional, interactive parts atlas.">
+  <title>Gunsmith | Interactive parts atlas</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/responsive.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="./mark.svg" width="36" height="40" alt="">GUNSMITH</div>
+    <nav id="weapons" aria-label="Choose model">
+      <button id="browse" aria-haspopup="dialog" aria-label="All models"><span data-i="LayoutGrid"></span><span>All models</span><span data-i="ChevronDown"></span></button>
+    </nav>
+    <div class="global">
+      <button id="sound" class="sound" aria-label="Sound" title="Mute sound" aria-pressed="true"><span data-i="Volume2"></span><span class="wave" aria-hidden="true"></span></button>
+      <button id="about" class="icon" aria-label="Model information and controls" title="Model information and controls" data-i="Info"></button>
+    </div>
+  </header>
+  <main>
+    <section id="stage" aria-label="3D inspection">
+      <div class="grid"></div>
+      <canvas id="model" tabindex="0" aria-label="Interactive model. Arrow keys rotate, plus and minus zoom, Home resets."></canvas>
+      <svg id="leaders" aria-hidden="true"></svg>
+      <div id="tags"></div>
+      <div id="orient"><svg width="68" height="68" id="axis" aria-hidden="true"></svg></div>
+      <div class="identity">
+        <div class="eyebrow"><i></i><span id="kind"></span></div>
+        <h1 id="name"></h1>
+        <div class="meta"><span id="variant"></span><span id="caliber"></span></div>
+      </div>
+      <div class="index-tools">
+        <button class="dark" id="list" aria-controls="index" aria-expanded="false"><span data-i="ListTree"></span><span>Parts<span class="wide"> index</span></span><b id="total"></b></button>
+        <button class="dark" id="xray" aria-pressed="false" aria-label="X-ray" title="X-ray cycle"><span data-i="ScanLine"></span><span>X-ray</span></button>
+        <button class="dark" id="labels" aria-label="Labels" aria-pressed="true"><span data-i="Tag"></span><span class="wide">Labels</span></button>
+      </div>
+      <div id="filter" hidden>
+        <button class="dark" id="clearCategory"><span id="category"></span><span data-i="X"></span></button>
+      </div>
+      <div class="rail">
+        <button id="plus" class="icon" aria-label="Zoom in" title="Zoom in" data-i="Plus"></button>
+        <button id="minus" class="icon" aria-label="Zoom out" title="Zoom out" data-i="Minus"></button>
+        <button id="reset" class="icon" aria-label="Reset view" title="Reset view" data-i="Scan"></button>
+        <button id="fullscreen" class="icon" aria-label="Fullscreen" title="Fullscreen" data-i="Maximize"></button>
+      </div>
+      <div class="cam">
+        <button id="camera" class="dark" aria-expanded="false" aria-controls="angles"><span data-i="Box"></span><span id="viewName">Studio</span><span data-i="ChevronUp"></span></button>
+        <div id="angles" class="popup" hidden></div>
+      </div>
+      <div id="hint"><span><i data-i="Orbit"></i>Drag to rotate</span><span><i data-i="Mouse"></i>Scroll to zoom</span><span><i data-i="MousePointer2"></i>Click a part</span></div>
+      <div id="detail" hidden>
+        <button class="icon" id="prev" aria-label="Previous part" data-i="ChevronLeft"></button>
+        <div class="part-title"><small id="partMeta"></small><strong id="partName"></strong></div>
+        <button class="icon" id="next" aria-label="Next part" data-i="ChevronRight"></button>
+        <button class="dark" id="solo" aria-pressed="false"><span data-i="Focus"></span><span id="soloText">Isolate</span></button>
+        <button class="icon" id="dismiss" aria-label="Clear selection" data-i="X"></button>
+      </div>
+      <section id="cycle" hidden aria-label="Illustrated cycle">
+        <div class="cycle-top"><span class="dot"></span><span id="phase">Magazine</span><small>Slow motion</small></div>
+        <div class="cycle-bar">
+          <button class="primary" id="play"><span data-i="Play"></span><span id="playText">Play</span></button>
+          <input type="range" min="0" max="1000" value="0" id="time" aria-label="Cycle position">
+          <button class="icon" id="rewind" data-i="RotateCcw" aria-label="Restart cycle" title="Restart cycle"></button>
+        </div>
+      </section>
+      <div id="dock">
+        <button class="primary" id="explode"><span id="stateIcon" data-i="Boxes"></span><span id="toggleText">Explode</span></button>
+        <div class="slider">
+          <div class="scale"></div>
+          <input type="range" id="spread" min="0" max="100" value="0" aria-label="Exploded view separation">
+        </div>
+        <output for="spread" id="percentage">0%</output>
+      </div>
+      <div role="status" id="notice">Loading model</div>
+      <div id="tooltip" hidden></div>
+    </section>
+    <aside id="index" hidden aria-label="Parts index">
+      <div class="panel-head"><h2>Parts index</h2><button id="close" aria-label="Close parts index" class="icon" data-i="X"></button></div>
+      <div class="find"><span data-i="Search"></span><input id="find" type="search" placeholder="Search parts" autocomplete="off" aria-label="Search parts"></div>
+      <div class="categories">
+        <select id="section" aria-label="Assembly"></select><span data-i="ChevronDown"></span><span id="count"></span>
+      </div>
+      <div id="rows"></div>
+      <div class="index-foot"><button id="sources"><span data-i="BookOpen"></span>Model notes &amp; references</button></div>
+    </aside>
+  </main>
+  <dialog id="library" aria-labelledby="libraryTitle">
+    <div class="panel-head"><h2 id="libraryTitle">Model library</h2><button class="icon" id="exit" aria-label="Close model library" data-i="X"></button></div>
+    <div id="picks" aria-label="Filter models"></div>
+    <div id="gallery"></div>
+  </dialog>
+  <dialog id="notes" aria-labelledby="notesTitle">
+    <div class="panel-head"><h2 id="notesTitle">Model notes</h2><button class="icon" id="done" aria-label="Close information" data-i="X"></button></div>
+    <div id="bodyNotes"></div>
+    <label class="volume"><span data-i="Volume2"></span>Sound level<input type="range" min="0" max="100" value="65" id="volume"></label>
+    <h3>Navigation</h3>
+    <div class="keys"><span>Rotate</span>Drag or arrow keys<span>Zoom</span>Scroll, pinch or + / −<span>Pan</span>Shift + drag or two fingers<span>Isolate part</span>Double-click or tap Isolate<span>Explode / assemble</span>Space<span>Reset view</span>Home</div>
+  </dialog>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
