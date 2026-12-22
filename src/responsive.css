@@ -368,3 +368,12 @@ body.solo #stage :is(#model,#tags,#leaders){top:5%!important;height:83%!importan
 @media(max-height:775px){
   body:is(.handling,.xray) #stage .identity h1{margin:3px 0 7px}
 }
+
+
+/* Keep the production host's fixed badge clear of the player and index. */
+@media(max-width:1100px),(max-height:580px){
+  body:has(#nl-badge-frame) main{margin-bottom:56px}
+}
+@media(min-width:1101px) and (min-height:581px){
+  body.indexed:has(#nl-badge-frame) #index{padding-bottom:58px}
+}
