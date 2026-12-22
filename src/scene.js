@@ -1,4 +1,5 @@
-import {animateCycle} from './cycle.js'
+import {createHandling} from './handling.js'
+import {animateCycle,resetCycle,sequenceAt} from './cycle.js'
 import * as T from 'three'
 import { dispose } from './kit.js'
 import { clamp, createModel, progress, views } from './catalog.js'
@@ -35,7 +36,37 @@ export function mount(canvas,events) {
   let panX=0,panY=0,amount=0, desired=0, w=1,h=1,px=1,fit=0
   let frame=0,last=0, play=null, press=null, angle, elevation, bank
   let fitCenter=vec()
-  let xray=false, time=0, savedAmount=0
+  let handling=null
+  function toggleHandling(on){
+    if(handling){
+      handling.restore()
+      handling=null
+      amount=desired=savedAmount
+      view(amount?'left':'studio',true)
+    } else if(on){
+      savedAmount=play?.to??amount
+      play=null;amount=desired=0
+      choose(null)
+      view('studio',true)
+      handling=createHandling(model)
+      events.commands(handling.commands(),handling.target)
+    }
+    fit=0;wake()
+  }
+  function command(id){
+    if(!handling)return
+    clearHover()
+    handling.act(id,performance.now(),reduced.matches)
+    events.commands(handling.commands(),handling.target,id)
+    wake()
+  }
+  function pick(p){
+    if(handling){
+      const id=handling.ctrl.get(p)
+      if(id)command(id)
+    }else choose(p)
+  }
+  let xray=false, cycleFrame=sequenceAt(0), savedAmount=0
   const active=new Map()
   const glow=new T.Sprite(new T.SpriteMaterial({color:0xffaf43,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
   const gradient=document.createElement('canvas')
@@ -61,7 +92,8 @@ export function mount(canvas,events) {
       amount=desired=savedAmount
       view(amount?'left':'studio',true)
     }
-    xray=on;time=0;glow.visible=false
+    xray=on;cycleFrame=sequenceAt(0);glow.visible=false
+    if(!on)resetCycle(model.cycle)
     const {spec}=model.cycle
     for(const p of model.parts){
       p.rotation.set(0,0,0)
@@ -81,7 +113,7 @@ export function mount(canvas,events) {
     }
     fit=0;wake()
   }
-  function scrub(value){time=value;wake()}
+  function scrub(frame){cycleFrame=frame;wake()}
   const lightUp=(part, strength)=>{
     if(!part)return
     for(const mesh of part.children) {
@@ -133,11 +165,12 @@ export function mount(canvas,events) {
     for (const p of model.parts) {
       const meta=p.userData
       p.visible=isolated?p===selected:!category || category===meta.category
-      if(!xray&&!isolated&&!category&&meta.category==='ammo'&&amount===0&&selected!==p)p.visible=false
+      if(!handling&&!xray&&!isolated&&!category&&meta.category==='ammo'&&amount===0&&selected!==p)p.visible=false
       if(xray && meta.category==='action' && !model.cycle.spec.moving.includes(meta.id))p.visible=false
       if(xray && meta.category==='magazine' && model.cycle.spec.mag!==meta.id)p.visible=false
-      if(!p.visible)continue
       p.position.copy(meta.offset).multiplyScalar(amount)
+      if(handling)handling.pose(p)
+      if(!p.visible)continue
       center.copy(meta.center).add(p.position)
       extents.copy(meta.size).multiplyScalar(.5)
       const x=center.dot(right),y=center.dot(up)
@@ -146,8 +179,16 @@ export function mount(canvas,events) {
       l=Math.min(l,x-halfW);r=Math.max(r,x+halfW)
       bottom=Math.min(bottom,y-halfH);top=Math.max(top,y+halfH)
     }
-    const margin=xray?.78:isolated?.71:category?.81:w<735?.915:w<1250?.825:.852
-    const ideal=Math.min(w*margin/(r-l),h*(isolated?.70:amount>.1?.81:.735)/(top-bottom))
+    // Frame the full arc once, independently of the current playback pose.
+    if(xray){
+      const {style,size,target}=model.cycle.spec
+      center.set(target+1.85*size,style==='top'?-28:1.72*size,style==='top'?0:-size)
+      const x=center.dot(right), y=center.dot(up)
+      l=Math.min(l,x);r=Math.max(r,x)
+      bottom=Math.min(bottom,y);top=Math.max(top,y)
+    }
+    const margin=xray?.88:isolated?.71:category?.81:w<735?.915:w<1250?.825:.852
+    const ideal=Math.min(w*margin/(r-l),h*(xray?.84:isolated?.70:amount>.1?.81:.735)/(top-bottom))
     origin.copy(right).multiplyScalar((r+l)*.5).addScaledVector(up,(top+bottom)*.5)
     // Fixed camera scale during orbit prevents the long axis pumping as the
     // object crosses an end-on view. A named view can explicitly refit.
@@ -170,13 +211,13 @@ export function mount(canvas,events) {
     return {x:(1+v.x)*w*.5,y:(1-v.y)*h*.5}
   }
   let manual=false
-  function render(time) {
+  function render(frameTime) {
     frame=0
     if(!model)return
-    const dt=Math.min(.075,(time-last)/1000)
-    last=time
+    const dt=Math.min(.075,(frameTime-last)/1000)
+    last=frameTime
     if(play) {
-      const t=clamp((time-play.start)/play.duration)
+      const t=clamp((frameTime-play.start)/play.duration)
       desired=T.MathUtils.lerp(play.from,play.to,progress(t))
       if(t>=1) { desired=play.to;play=null }
     }
@@ -184,17 +225,18 @@ export function mount(canvas,events) {
       amount=desired
       events.progress(amount,play?.to)
     }
+    const posing=handling?.advance(frameTime)
     const moving=align(dt)
     if(xray){
-      const pose=animateCycle(model,time)
+      const pose=animateCycle(model,cycleFrame.t,cycleFrame.index)
       glow.position.fromArray(pose.position)
       glow.visible=pose.flash>.01
       glow.material.opacity=.87*pose.flash
       glow.scale.setScalar(model.cycle.spec.size*1.94)
     }
     renderer.render(scene,camera)
-    events.draw({xray,project,selected,isolated,category,amount,w,h,zoom,px,up,right,forward})
-    if(play||moving)wake()
+    events.draw({handling,xray,project,selected,isolated,category,amount,w,h,zoom,px,up,right,forward})
+    if(play||moving||posing)wake()
   }
   function view(key,instant=false) {
     const [,x,y,z]=views[key]
@@ -210,7 +252,7 @@ export function mount(canvas,events) {
     wake()
   }
   function choose(p,solo=false) {
-    if(xray)return
+    if(xray||handling)return
     clearHover()
     lightUp(selected,0)
     if(solo || isolated){fit=0;resetFit()}
@@ -227,6 +269,7 @@ export function mount(canvas,events) {
   }
   function load(key,initial=0){
     if(model) {
+      if(handling)toggleHandling(false)
       cutaway(false)
       clearHover()
       for(const p of model.parts)scene.remove(p)
@@ -273,7 +316,13 @@ export function mount(canvas,events) {
     const x=e.clientX-rect.left,y=e.clientY-rect.top
     ray.setFromCamera({x:x/w*2-1,y:1-2*y/h},camera)
     const visible=model.parts.filter(p=>p.visible)
-    const direct=ray.intersectObjects(visible,true)[0]?.object.parent
+    const hits=ray.intersectObjects(visible,true)
+    const direct=hits[0]?.object.parent
+    if(handling){
+      if(handling.ctrl.has(direct))return direct
+      const near=hits.find(h=>handling.ctrl.has(h.object.parent)&&h.distance-hits[0].distance<.95)
+      return near?.object.parent
+    }
     if(direct || !amount)return direct
     let closest,dist=e.pointerType==='touch'?15:7
     for(const p of visible){
@@ -337,7 +386,8 @@ export function mount(canvas,events) {
   function release(e) {
     if(e.type==='pointerup' && press && e.button===0 && model) {
       const p=hit(e)
-      if(p && p!==selected)choose(p)
+      if(handling)pick(p)
+      else if(p && p!==selected)choose(p)
       else if(!isolated)choose(null)
     }
     pointers.delete(e.pointerId)
@@ -355,7 +405,7 @@ export function mount(canvas,events) {
   })
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();events.context(true)})
   canvas.addEventListener('webglcontextrestored',()=>{events.context(false);wake()})
-  return {load,cutaway,scrub,choose,filter,view,explode,zoomAt,wake,resetFit,
+  return {load,command,toggleHandling,pick,cutaway,scrub,choose,filter,view,explode,zoomAt,wake,resetFit,
     get target(){return play?.to ?? desired},
     get playing(){return !!play},
   }

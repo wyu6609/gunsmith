@@ -30,6 +30,17 @@ export function stageAt(value){
   const [,title,cue]=steps[index]
   return {title,cue}
 }
+export const passes=3
+export const sequenceSeconds=passes*6.2
+
+// Keep the last frame of the last pass reachable, including on reverse seeks.
+export function sequenceAt(position){
+  if(!Number.isFinite(position)||position<0||position>1)throw RangeError('Expected normalized sequence position')
+  const index=Math.min(passes-1,Math.floor(position*passes))
+  const t=position*passes-index
+  const {title,cue}=stageAt(t)
+  return {index,t,title:cue==='end'&&index<passes-1?'Next cycle':title,cue}
+}
 export function addIllustration(k,key){
   const spec=layouts[key], {style,size:L,at:[x,y]}=spec
   const {part,tube,cyl,m}=k
@@ -89,12 +100,45 @@ export function addIllustration(k,key){
   tip.userData.offset.x-=top?0:L*.24
   tip.userData.offset.y+=top?L*.35:0
   tip.userData.offset.z+=top?L*.3:0
-  k.cycle={stack,body,tip,spec}
+  k.cycle={stack,body,tip,spec,slots:Array.from({length:n+1},(_,i)=>loc(i))}
 }
 
-export function animateCycle(model,t) {
+// Batch preserves drawing order for each finish. A single morph per
+// finish moves each sample to its own next slot, including curved stacks.
+// Only the exposed range changes between passes, with no per-frame rebuild.
+function prepareStack({stack,slots}){
+  const n=slots.length-1
+  for(const mesh of stack.children){
+    const geo=mesh.geometry
+    const source=geo.attributes.position
+    const stride=source.count/n
+    if(!Number.isInteger(stride)||geo.index.count%n)throw Error('Unexpected sample layout')
+    const next=source.clone()
+    for(let i=0;i<n;i++){
+      const [x,y]=slots[i], [sx,sy]=slots[i+1]
+      for(let j=i*stride;j<(i+1)*stride;j++)
+        next.setXYZ(j,source.getX(j)+x-sx,source.getY(j)+y-sy,source.getZ(j))
+    }
+    geo.morphAttributes.position=[next]
+    mesh.updateMorphTargets()
+  }
+}
+
+export function resetCycle({stack,body,tip}){
+  for(const mesh of stack.children){
+    mesh.geometry.setDrawRange(0,Infinity)
+    if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=0
+  }
+  body.scale.setScalar(1)
+  tip.visible=body.visible=true
+}
+
+export function animateCycle(model,t,index=0) {
   const {stack,body,tip,spec}=model.cycle
   const {style,size,at:[x,y],target,muzzle,moving}=spec
+  if(!Number.isFinite(t)||t<0||t>1)throw RangeError('Expected normalized cycle position')
+  if(!Number.isInteger(index)||index<0||index>=passes)throw RangeError('Unexpected cycle index')
+  if(!stack.children[0].morphTargetInfluences)prepareStack(model.cycle)
   const step=(a,b)=>smoothstep(t,a,b)
   const feed=step(.055,.3),extract=step(.562,.752),eject=step(.747,.979)
   const fire=step(.435,.561)
@@ -111,13 +155,21 @@ export function animateCycle(model,t) {
   const outZ=top?0:-eject*L*1.25
   function place(group,tx,ty,tz,roll){
     group.rotation.set(0,angle,roll)
-    group.position.set(x,y,0).applyQuaternion(group.quaternion).multiplyScalar(-1)
+    group.position.set(x,y,0).applyQuaternion(group.quaternion).multiplyScalar(-group.scale.x)
     group.position.x+=tx;group.position.y+=ty;group.position.z+=tz
   }
+  body.scale.setScalar(index===passes-1?1:1-step(.933,.995))
+  body.visible=body.scale.x>0
   place(body,outX,outY,outZ,spin)
   place(tip,lerp(xx,muzzle-L*.25,fire),yy,0,0)
   tip.visible=t<.56
-  stack.position.y=top||pump?0:step(.76,.97)*L*.15
+  const n=model.cycle.slots.length-1
+  const shift=step(.29,.64)
+  for(const mesh of stack.children){
+    const geo=mesh.geometry
+    geo.setDrawRange(0,geo.index.count/n*(n-index))
+    mesh.morphTargetInfluences[0]=shift
+  }
   const flash=t>=.435&&t<.523?Math.exp(-37*(t-.435)):0
   return {flash,position:[target,0,0]}
 }

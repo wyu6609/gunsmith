@@ -35,6 +35,7 @@
       </div>
       <div class="index-tools">
         <button class="dark" id="list" aria-controls="index" aria-expanded="false"><span data-i="ListTree"></span><span>Parts<span class="wide"> index</span></span><b id="total"></b></button>
+        <button class="dark" id="interact" aria-pressed="false" aria-label="Interact" title="Interact with model"><span data-i="Hand"></span><span>Interact</span></button>
         <button class="dark" id="xray" aria-pressed="false" aria-label="X-ray" title="X-ray cycle"><span data-i="ScanLine"></span><span>X-ray</span></button>
         <button class="dark" id="labels" aria-label="Labels" aria-pressed="true"><span data-i="Tag"></span><span class="wide">Labels</span></button>
       </div>
@@ -59,12 +60,16 @@
         <button class="dark" id="solo" aria-pressed="false"><span data-i="Focus"></span><span id="soloText">Isolate</span></button>
         <button class="icon" id="dismiss" aria-label="Clear selection" data-i="X"></button>
       </div>
+      <section id="handling" hidden aria-label="Interactive model">
+        <div class="cycle-top"><span class="dot"></span><span>Interact</span><small id="poseName" aria-live="polite">Tap a moving part</small></div>
+        <div id="actions"></div>
+      </section>
       <section id="cycle" hidden aria-label="Illustrated cycle">
-        <div class="cycle-top"><span class="dot"></span><span id="phase">Magazine</span><small>Slow motion</small></div>
+        <div class="cycle-top"><span class="dot"></span><span id="phase">Magazine</span><small><span id="pass">Cycle 1 / 3</span><span class="speed"> · Slow motion</span></small></div>
         <div class="cycle-bar">
           <button class="primary" id="play"><span data-i="Play"></span><span id="playText">Play</span></button>
-          <input type="range" min="0" max="1000" value="0" id="time" aria-label="Cycle position">
-          <button class="icon" id="rewind" data-i="RotateCcw" aria-label="Restart cycle" title="Restart cycle"></button>
+          <input type="range" min="0" max="3000" value="0" id="time" aria-label="Cycle position">
+          <button class="icon" id="rewind" data-i="RotateCcw" aria-label="Restart sequence" title="Restart sequence"></button>
         </div>
       </section>
       <div id="dock">

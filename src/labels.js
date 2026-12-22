@@ -3,12 +3,25 @@ import { clamp,number } from './catalog.js'
 export function annotationLayer(lines,holder,axis,select) {
   const labels=new Map()
   let previous=''
-  function paint({project,selected,isolated,category,amount,w,h,px,right,up,forward},model,enabled) {
+  function paint({handling,project,selected,isolated,category,amount,w,h,px,right,up,forward},model,enabled) {
     const logical= Math.min(w,h)
     const ready=enabled && !isolated && !category && h>200
     const compact=w<670
     const landmarks=ready?model.meta.landmarks.slice():[]
     if(ready&&amount>.63&&!compact)landmarks.push([model.cycle.stack.userData.id,-1,'Ammunition'])
+    if(handling && ready){
+      landmarks.length=0
+      const used=new Set()
+      for(const [p,cmd] of handling.ctrl){
+        if(used.has(cmd)||!p.visible||p.userData.category==='ammo')continue
+        if(cmd==='mag' && p.userData.id!==model.cycle.spec.mag)continue
+        if(cmd==='action' && !model.cycle.spec.moving.includes(p.userData.id))continue
+        if(cmd==='handle' && model.key==='p90' && p.userData.id!==14)continue
+        used.add(cmd)
+        const name={mag:model.key==='r870'?'Shells':'Magazine',handle:'Handle',action:model.meta.kind==='Pistol'?'Slide':model.key==='r870'?'Pump':'Bolt',selector:'Switch'}[cmd]
+        landmarks.push([p.userData.id,cmd==='mag'||cmd==='selector'?-1:1,name])
+      }
+    }
     const items=[]
     if(!isolated && enabled) {
       if(selected)items.push([selected,1,selected.name])
@@ -16,7 +29,7 @@ export function annotationLayer(lines,holder,axis,select) {
         for(const [id,dir,title,x,y] of landmarks){
           const p=model.parts[id-1]
           if(!p)continue
-          if(compact && (items.length>=4 || /Barrel|Slide|Receiver cover/.test(title)))continue
+          if(!handling && compact && (items.length>=4 || /Barrel|Slide|Receiver cover/.test(title)))continue
           items.push([p,dir,title,!amount&&x!==undefined?[x,y,0]:null])
         }
       }

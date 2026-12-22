@@ -224,6 +224,11 @@ body.solo #stage :is(#model,#tags,#leaders){top:5%!important;height:83%!importan
 .cycle-top{padding:0 5px 8px;font:500 12px var(--mono);text-transform:uppercase;letter-spacing:1.1px;color:#f9aa5e}
 .dot{display:block;background:var(--hot);border-radius:50%;width:6px;height:6px}
 .cycle-top small{margin-left:auto;color:#c6d1dc;font-size:10px}
+#cycle{container-type:inline-size}
+#pass{font-variant-numeric:tabular-nums;color:#f4f8fc}
+@container(max-width:365px){
+  .cycle-top .speed{display:none}
+}
 #play{min-width:100px;height:40px;font-size:14px}
 #time{appearance:auto;min-width:0;accent-color:var(--hot)}
 #rewind{width:34px}
@@ -288,4 +293,78 @@ body.solo #stage :is(#model,#tags,#leaders){top:5%!important;height:83%!importan
   #stage h1{font-size:31px}
   #stage h1.long{font-size:24px}
   #stage .eyebrow{font-size:8px;letter-spacing:.7px}
+}
+
+.handling :is(#dock,#hint,#list){display:none}
+.handling #interact{border-color:#ffa45a;background:#32251b;color:#ffac68}
+#handling{position:absolute;bottom:var(--floor);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--inset));padding:10px;background:#16191dee;border:1px solid #ffffff23;border-radius:12px}
+#actions{display:flex;gap:7px}
+#actions button{height:40px;flex:1;font-size:12px;padding:0 13px}
+#actions button[aria-pressed=true]{background:#422e1f;border-color:#c68443;color:#ffad67}
+#actions button:first-child{background:var(--hot);color:#17130e;border-color:transparent;font-weight:650}
+#handling .cycle-top{font-size:11px;gap:6px;letter-spacing:.8px}
+#poseName{font-size:10px}
+#stage .index-tools{flex-wrap:wrap}
+@container(max-width:1010px){
+  #stage .index-tools .wide{display:none}
+  .index-tools{gap:6px;max-width:350px}
+  #stage .index-tools button{height:38px;padding:0 10px;gap:6px}
+  #labels{width:38px}
+}
+@container(max-width:760px){
+  #stage .index-tools{max-width:208px;gap:6px}
+  #stage .index-tools #labels{order:2}
+  #stage .index-tools #interact{order:3}
+  #stage .index-tools #xray{order:4;flex-basis:auto}
+  #stage .index-tools button{height:34px;font-size:12px}
+  #xray svg,#interact svg{width:16px}
+  #handling{width:calc(100% - 2 * var(--inset));max-width:480px}
+  #actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #actions button{height:36px;padding:0 7px}
+  #actions button:last-child:nth-child(3){grid-column:1/3}
+  .handling .cam,.handling .rail{bottom:calc(var(--floor) + 135px)}
+  .handling #stage :is(#model,#tags,#leaders){top:93px;height:calc(100% - 282px)}
+}
+@container(max-width:555px){
+  #stage .index-tools{max-width:173px;gap:5px}
+  #stage .index-tools button{font-size:11px;padding:0 8px;gap:5px}
+  #stage .index-tools #labels{width:35px}
+  #stage .index-tools #interact{width:84px}
+  #stage .index-tools #xray{width:74px}
+  .handling #stage .index-tools{max-width:166px}
+  #stage .identity{max-width:calc(100% - 204px)}
+  #stage h1.long{font-size:clamp(24px,7cqw,37px)}
+  .meta{line-height:1.3}
+  .meta span+span:before{display:none}
+  .indexed #stage .index-tools #interact,.indexed #stage .index-tools #xray{display:none}
+}
+@media(max-width:760px) and (orientation:portrait){
+  body.handling #stage :is(#model,#tags,#leaders){top:94px;height:calc(100% - 286px)}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #stage .index-tools{max-width:none}
+  .handling #actions{display:flex}
+  .handling :is(.cam,.rail){display:none}
+  #stage .index-tools button{height:30px}
+  #handling{padding:5px}
+  #handling .cycle-top{display:none}
+  .handling #stage :is(#model,#tags,#leaders){top:12%;height:71%}
+  #stage h1.long{font-size:23px}
+  .indexed #stage .index-tools #interact{display:none}
+  #actions button{height:34px}
+}
+@media(max-width:355px){
+  #stage .index-tools{gap:4px;max-width:136px}
+  #stage .index-tools #interact,#stage .index-tools #xray{width:65px}
+  .index-tools :is(#interact,#xray) svg{display:none}
+  #stage .identity{max-width:calc(100% - 169px)}
+}
+
+.handling #stage #hint{display:none}
+@media(max-height:670px) and (orientation:portrait){
+  body.handling .rail,body.handling .cam{display:none}
+  body.handling #stage :is(#model,#tags,#leaders){height:calc(100% - 239px)}
+}
+@media(max-height:775px){
+  body:is(.handling,.xray) #stage .identity h1{margin:3px 0 7px}
 }

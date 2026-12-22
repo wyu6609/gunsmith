@@ -1,5 +1,5 @@
-import {stageAt} from './cycle.js'
-import {Play,Pause,RotateCcw,ScanLine,LayoutGrid,createElement, Info, Volume2, VolumeX, ListTree, Tag, X, Plus, Minus, Scan, Maximize, Minimize,
+import {sequenceAt,passes,sequenceSeconds} from './cycle.js'
+import {Hand,Play,Pause,RotateCcw,ScanLine,LayoutGrid,createElement, Info, Volume2, VolumeX, ListTree, Tag, X, Plus, Minus, Scan, Maximize, Minimize,
   Box, ChevronUp, Orbit, Mouse, MousePointer2, ChevronLeft, ChevronRight, Focus, Boxes, Search,
   ChevronDown, BookOpen, Check, ArrowUpRight, Combine} from 'lucide'
 import {catalog,keys,views,number,search} from './catalog.js'
@@ -8,7 +8,7 @@ import {mount} from './scene.js'
 import {annotationLayer} from './labels.js'
 import {createSound} from './audio.js'
 
-const icons={Play,Pause,RotateCcw,ScanLine,LayoutGrid,Info,Volume2,VolumeX,ListTree,Tag,X,Plus,Minus,Scan,Maximize,Minimize,Box,ChevronUp,
+const icons={Hand,Play,Pause,RotateCcw,ScanLine,LayoutGrid,Info,Volume2,VolumeX,ListTree,Tag,X,Plus,Minus,Scan,Maximize,Minimize,Box,ChevronUp,
   Orbit,Mouse,MousePointer2,ChevronLeft,ChevronRight,Focus,Boxes,Search,ChevronDown,BookOpen,Check,ArrowUpRight,Combine}
 const $=id=>document.getElementById(id)
 const icon=(el,name)=>{const svg=createElement(icons[name]);svg.setAttribute('aria-hidden',true);el.replaceChildren(svg)}
@@ -94,13 +94,14 @@ for(const text of ['All','Rifles','Pistols','SMGs','Shotguns']){
   $('picks').append(button)
 }
 $('browse').onclick=()=>{
+  if(playing)pause()
   $('library').showModal()
   $('picks').firstElementChild.click()
   $('gallery').scrollTop=0
 }
 $('exit').onclick=()=>$('library').close()
 let model, selected=null, isolated=false, amount=0, scene, filtered=[], group=''
-const layer=annotationLayer($('leaders'),$('tags'),$('axis'),p=>scene.choose(p))
+const layer=annotationLayer($('leaders'),$('tags'),$('axis'),p=>scene.pick(p))
 const buttons=new Map()
 function indexRows(){
   filtered=search(model.parts,$('find').value,group)
@@ -155,8 +156,8 @@ function draw(info) {
   if(info.xray)return
   layer.paint(info,model,labels)
 }
-function progress(value,to){
-  if(value!==amount && model)audio.travel(value)
+function progress(value,to,silent=false){
+  if(!silent && value!==amount && model)audio.travel(value)
   amount=value
   const percent=Math.round(value*100)
   $('stage').classList.toggle('spread',percent>10)
@@ -185,6 +186,8 @@ function hover(p,e) {
   tip.style.top=Math.max(4,e.clientY-b.top-tip.offsetHeight-15)+'px'
 }
 function load(key,initial=0) {
+  const interacted=handling
+  if(interacted){initial=0;interactive(false)}
   const restore=showing
   if(restore){initial=0;cycleView(false)}
   layer.clear()
@@ -214,13 +217,15 @@ function load(key,initial=0) {
     if(model.parts.some(p=>p.userData.category===k))$('section').add(new Option(text,k))
   }
   indexRows()
-  if(restore)cycleView(true,false)
+  if(restore)cycleView(true,true)
+  if(interacted)interactive(true)
   updateUrl(key,initial)
   $('notice').hidden=true
 }
 function updateUrl(key,value){
   const url=new URL(location.href)
-  if(showing)url.searchParams.set('view','xray')
+  if(handling)url.searchParams.set('view','interact')
+  else if(showing)url.searchParams.set('view','xray')
   else if(value===1)url.searchParams.set('view','exploded')
   else url.searchParams.delete('view')
   url.searchParams.set('model',key)
@@ -238,11 +243,13 @@ function menu(open){
   $('camera').setAttribute('aria-expanded',String(open))
 }
 function toggle(){
+  if(handling)return
   if(showing){playPause();return}
   if(isolated)return
   scene.explode(scene.target>.999?0:1,true)
 }
 function notes(){
+  if(playing)pause()
   const {name,info,sources,origin}=model.meta
   $('notesTitle').textContent=name+' · '+info.variant
   const node=$('bodyNotes')
@@ -252,7 +259,8 @@ function notes(){
   text('p',model.parts.length+' selectable parts and assemblies. '+info.coverage)
   text('p','Numbers identify parts in this viewer. Source callouts appear beside the selected part when available. The spread shows relative positions in an illustration.')
   if(['ak','akm'].includes(model.key))text('p','Plate numbers map shared visual features to the 63-key AK family sheet. Some numbers cover more than one component.')
-  text('p','X-ray shows a single illustrated cycle in slow motion. The brass stack is a representative sample. Motion, spacing, the flash and sound effects are stylized.')
+  text('p','X-ray shows three illustrated cycles in slow motion. You can scrub through the entire sequence. The brass stack is a representative sample. Motion, spacing, the flash and sound effects are stylized.')
+  text('p','Interact animates independent display poses. Use the scene or the matching buttons, then tap Interact again to return to inspection. Controls vary by model. No sequence or safety state is simulated.')
   text('h3','Visual references')
   for(const {title,url} of sources){
     const a=document.createElement('a')
@@ -305,7 +313,7 @@ $('spread').oninput=e=>scene.explode(e.target.value/100)
 $('explode').onclick=toggle
 $('plus').onclick=()=>{knock();scene.zoomAt(1.28)}
 $('minus').onclick=()=>{knock();scene.zoomAt(1/1.28)}
-$('reset').onclick=()=>{knock();scene.view(amount?'left':'studio')}
+$('reset').onclick=()=>{knock();scene.view(showing||(!handling&&amount)?'left':'studio')}
 function fullscreen(){
   const on=!!document.fullscreenElement || document.body.classList.contains('focus-mode')
   if(document.fullscreenElement)document.exitFullscreen()
@@ -331,6 +339,7 @@ document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey)return
   if(e.key==='Escape'){
     if(!$('angles').hidden)menu(false)
+    else if(handling)interactive(false)
     else if(showing)cycleView(false)
     else if(isolated)scene.choose(selected)
     else if(selected)scene.choose(null)
@@ -340,20 +349,69 @@ document.addEventListener('keydown',e=>{
   }
   if(e.target.matches('select,input,button'))return
   if(e.key===' '){e.preventDefault();if(!e.repeat)toggle()}
-  if(e.key==='Home')scene.view(amount?'left':'studio')
+  if(e.key==='Home')scene.view(showing||(!handling&&amount)?'left':'studio')
 })
+let handling=false
+const actions=new Map()
+function commands(items,state,id){
+  for(const [key,text] of items){
+    if(!actions.has(key)){
+      const b=document.createElement('button')
+      b.className='dark';b.onclick=()=>scene.command(key)
+      actions.set(key,b)
+      $('actions').append(b)
+    }
+    const button=actions.get(key)
+    button.textContent=text
+    setPressed(button,!!state[key])
+  }
+  if(id){
+    const description={
+      mag:model.key==='r870'?(state.mag?'Shells shown':'Tube loaded'):(state.mag?'Magazine out':'Magazine seated'),
+      handle:state.handle?'Handle back':'Handle released',
+      action:state.action?'Held open':'Returned',
+      selector:items.find(([k])=>k==='selector')?.[1],
+    }
+    $('poseName').textContent=description[id]
+    if(id==='selector')knock()
+    else audio.cue(id==='mag'?(state.mag?'extract':'chamber'):state[id]?'feed':'chamber')
+  }
+}
+function interactive(on){
+  if(handling===on)return
+  if(on){
+    if(showing)cycleView(false)
+    if(!$('index').hidden)toggleIndex(false)
+    if(group)setGroup('')
+    $('poseName').textContent='Tap a moving part'
+    actions.clear()
+    $('actions').replaceChildren()
+  }
+  handling=on
+  document.body.classList.toggle('handling',on)
+  $('handling').hidden=!on
+  setPressed($('interact'),on)
+  layer.clear()
+  scene.toggleHandling(on)
+  if(!on)progress(scene.target,undefined,true)
+  updateUrl(model.key,scene.target)
+}
+$('interact').onclick=()=>interactive(!handling)
 let showing=false, position=0, playing=0, previousCue='', restoreFilter='', restoreIndex=false, previousTime
 function move(value,sound=false){
   position=value
-  const {title,cue}=stageAt(value)
+  const frame=sequenceAt(value)
+  const {title,cue,index}=frame
   if(previousCue!==cue){
     if(sound)audio.cue(cue)
     previousCue=cue
   }
-  $('phase').textContent=title
-  $('time').value=Math.round(value*1000)
-  $('time').setAttribute('aria-valuetext',title+' '+Math.round(value*100)+'%')
-  scene.scrub(value)
+  const count='Cycle '+(index+1)+' / '+passes
+  if($('pass').textContent!==count)$('pass').textContent=count
+  if($('phase').textContent!==title)$('phase').textContent=title
+  $('time').value=Math.round(value*Number($('time').max))
+  $('time').setAttribute('aria-valuetext',count+', '+title+', '+Math.round(value*100)+'%')
+  scene.scrub(frame)
 }
 function pause(){
   cancelAnimationFrame(playing)
@@ -364,7 +422,7 @@ function pause(){
 function advance(now){
   const delta=Math.min(.085,Math.max(0,(now-previousTime)/1000))
   previousTime=now
-  move(Math.min(1,position+delta/6.2),true)
+  move(Math.min(1,position+delta/sequenceSeconds),true)
   if(position>=1)pause()
   else playing=requestAnimationFrame(advance)
 }
@@ -378,6 +436,7 @@ function playPause(){
 }
 function cycleView(on,autoplay=true){
   if(on===showing)return
+  if(handling)interactive(false)
   if(on){
     restoreFilter=group
     restoreIndex=!$('index').hidden
@@ -394,6 +453,7 @@ function cycleView(on,autoplay=true){
   if(on){
     if(autoplay&&!matchMedia('(prefers-reduced-motion: reduce)').matches)playPause()
   }else{
+    progress(scene.target,undefined,true)
     if(restoreFilter)setGroup(restoreFilter)
     if(restoreIndex)toggleIndex(true)
   }
@@ -401,8 +461,8 @@ function cycleView(on,autoplay=true){
 }
 $('xray').onclick=()=>cycleView(!showing)
 $('play').onclick=playPause
-$('rewind').onclick=()=>{move(0);if(!playing)playPause()}
-$('time').oninput=e=>{move(e.target.value/1000);pause()}
+$('rewind').onclick=()=>{move(0);previousTime=performance.now();if(!playing)playPause()}
+$('time').oninput=e=>{move(e.target.value/e.target.max);pause()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && playing)pause()})
 function context(lost){
   if(lost)pause()
@@ -410,11 +470,12 @@ function context(lost){
   $('notice').textContent='Restoring 3D view'
 }
 try {
-  scene=mount($('model'),{progress,view,select,draw,hover,context})
+  scene=mount($('model'),{progress,view,select,draw,hover,context,commands})
   const params=new URLSearchParams(location.search)
   const key=params.get('model')
   load(keys.includes(key)?key:'ak',params.get('view')==='exploded'?1:0)
-  if(params.get('view')==='xray')cycleView(true,false)
+  if(params.get('view')==='interact')interactive(true)
+  if(params.get('view')==='xray')cycleView(true,true)
 } catch(error){
   console.error(error)
   $('notice').hidden=false

@@ -7,14 +7,15 @@ A Three.js illustration atlas for inspecting fourteen historic and modern firear
 - **All models** opens the filterable gallery.
 - **Explode** animates a diagram spread. Drag the scale to stop between views.
 - **Parts** searches the illustration IDs, part names, categories and available reference numbers. Select an entry and use **Isolate** to orbit that piece.
-- **X-ray** opens an illustrated slow-motion cycle. Play, pause, scrub or replay. Opening it from a spread preserves the previous separation.
+- **Interact** animates model-specific display poses. Choose a moving piece or its matching button. Tap Interact again to return.
+- **X-ray** plays three illustrated cycles in slow motion. The sample decreases with each pass. Pause, scrub or replay the full sequence. Opening it from a spread preserves the previous separation.
 - The sound icon mutes the viewer. The information panel contains the volume slider, model notes and sources.
 
 Drag to orbit, pinch or scroll to zoom, and pan with two fingers or Shift + drag. A focused canvas supports arrows, plus, minus and Home. Press Escape to leave a detail view. Reduced-motion preferences disable automatic playback.
 
 ## Catalog
 
-The 989 selectable entries include assemblies, reused family illustrations and three ammunition callouts per model. Counts do not represent unique physical parts. The model information panel links to the visual references for each study.
+The 1,002 selectable entries include assemblies, reused family illustrations and three ammunition callouts per model. Counts do not represent unique physical parts. The model information panel links to the visual references for each study.
 
 | Profile | Selector | Selectable entries |
 | --- | --- | ---: |
@@ -27,7 +28,7 @@ The 989 selectable entries include assemblies, reused family illustrations and t
 | Glock 19 Gen 3 | g19 | 41 |
 | Colt M1911 | m1911 | 49 |
 | Beretta 92FS | beretta | 54 |
-| Desert Eagle Mark XIX | eagle | 42 |
+| Desert Eagle Mark XIX | eagle | 55 |
 | HK MP5A2 | mp5 | 58 |
 | Remington 870 Wingmaster | r870 | 49 |
 | Barrett M82A1 | m82 | 72 |
